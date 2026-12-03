@@ -2,6 +2,7 @@
 
 import { formatShortDateTime as formatDate } from "@/utils/formatDateTime";
 import PageLoader from "@/components/common/PageLoader";
+import { RefreshActionIcon } from "@/components/ui/icons/ActionIcons";
 import { Modal } from "@/components/ui/modal";
 import ProcessHistoryModal from "@/components/traceability-log/ProcessHistoryModal";
 import { useToast } from "@/context/ToastContext";
@@ -253,6 +254,7 @@ export default function TraceabilityLogDetailView({
 
   const [log, setLog] = useState<TraceabilityLogItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [modalData, setModalData] = useState<ArrayPointModalState | null>(null);
@@ -266,6 +268,11 @@ export default function TraceabilityLogDetailView({
     serialNumber: string;
     issues: string[];
   } | null>(null);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    setReloadKey((key) => key + 1);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -294,6 +301,7 @@ export default function TraceabilityLogDetailView({
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
+          setIsRefreshing(false);
         }
       }
     };
@@ -303,7 +311,7 @@ export default function TraceabilityLogDetailView({
     return () => controller.abort();
   }, [identifier, toast, reloadKey]);
 
-  if (isLoading) {
+  if (isLoading && !log) {
     return <PageLoader />;
   }
 
@@ -339,7 +347,7 @@ export default function TraceabilityLogDetailView({
   return (
     <div className="mx-4 my-4 max-w-[1600px] space-y-4 xl:mx-auto">
       {/* Top Header Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             aria-label="Back to traceability log"
@@ -358,6 +366,17 @@ export default function TraceabilityLogDetailView({
             </p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          title="Refresh data"
+          aria-label="Refresh traceability log detail"
+          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+        >
+          <RefreshActionIcon className={`size-[18px] shrink-0 ${isRefreshing ? "animate-spin" : ""}`} />
+          <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+        </button>
       </div>
 
       {/* SINGLE UNIFIED RECORD SHEET CARD */}
@@ -543,7 +562,7 @@ export default function TraceabilityLogDetailView({
       {/* Multi-Point Array Dialog Modal */}
       {historyModal && (
         <ProcessHistoryModal
-          key={`${identifier}-${historyModal.key}-${historyModal.processCode ?? "all"}`}
+          key={`${identifier}-${historyModal.key}-${historyModal.processCode ?? "all"}-${reloadKey}`}
           identifier={identifier}
           processKey={historyModal.key}
           processCode={historyModal.processCode}

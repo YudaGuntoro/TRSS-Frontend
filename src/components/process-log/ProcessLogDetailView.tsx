@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { formatShortDateTime as formatDate } from "@/utils/formatDateTime";
 import ProcessHistoryModal from "@/components/traceability-log/ProcessHistoryModal";
+import { RefreshActionIcon } from "@/components/ui/icons/ActionIcons";
 import { Modal } from "@/components/ui/modal";
 import ProcessLogService, { ProcessLogListItem, ProcessLogDetail } from "@/services/ProcessLogService";
 import { getMqttPublisherState, isEmptyProcessValue } from "@/utils/mqttPublisher";
@@ -154,7 +155,13 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
     error?: string;
   } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [historyProcess, setHistoryProcess] = useState<{ code: string; title: string } | null>(null);
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    setReloadKey((key) => key + 1);
+  };
 
   useEffect(() => {
     if (!serialNumber) return;
@@ -170,6 +177,11 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setLoaded({ serialNumber, error: error instanceof Error ? error.message : "Failed to load process log detail." });
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsRefreshing(false);
         }
       });
     return () => controller.abort();
@@ -195,33 +207,46 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
             : "border-gray-200 dark:border-gray-800"
         }`}
       >
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">
-              Process Log Detail
-            </h2>
-            <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
-              {log ? formatType(log.type) : "-"}
-            </span>
-            {log && <ProgressPill finished={log.isFinished} />}
-            {typeof status === "boolean" && <StatusPill passed={status} />}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">
+                Process Log Detail
+              </h2>
+              <span className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                {log ? formatType(log.type) : "-"}
+              </span>
+              {log && <ProgressPill finished={log.isFinished} />}
+              {typeof status === "boolean" && <StatusPill passed={status} />}
+            </div>
+            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+              Serial Number:{" "}
+              <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">
+                {serialNumber}
+              </span>
+              <span className="mx-2">|</span>
+              Timestamp:{" "}
+              <span className="font-medium text-gray-700 dark:text-gray-300">
+                {log ? formatDate(log.createdAt) : "-"}
+              </span>
+              <span className="mx-2">|</span>
+              Parameters:{" "}
+              <span className="font-semibold text-brand-600 dark:text-brand-400">
+                {detail ? parameterCount : "-"}
+              </span>
+            </p>
           </div>
-          <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-            Serial Number:{" "}
-            <span className="font-mono font-semibold text-gray-700 dark:text-gray-300">
-              {serialNumber}
-            </span>
-            <span className="mx-2">|</span>
-            Timestamp:{" "}
-            <span className="font-medium text-gray-700 dark:text-gray-300">
-              {log ? formatDate(log.createdAt) : "-"}
-            </span>
-            <span className="mx-2">|</span>
-            Parameters:{" "}
-            <span className="font-semibold text-brand-600 dark:text-brand-400">
-              {detail ? parameterCount : "-"}
-            </span>
-          </p>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isRefreshing || !current}
+            title="Refresh data"
+            aria-label="Refresh process log detail"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <RefreshActionIcon className={`size-4 shrink-0 ${isRefreshing ? "animate-spin" : ""}`} />
+            <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
         </div>
       </div>
 
@@ -380,7 +405,7 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
     </div>
     {historyProcess && (
       <ProcessHistoryModal
-        key={`${serialNumber}-${historyProcess.code}`}
+        key={`${serialNumber}-${historyProcess.code}-${reloadKey}`}
         source="process-log"
         identifier={serialNumber}
         processKey={historyProcess.code}

@@ -8,6 +8,14 @@ Dokumen ini mencatat ringkasan fitur, perubahan UI/UX, perbaikan bug, dan pening
 
 ---
 
+## [v0.4.5-alpha.1] - 3 Desember 2026
+
+### Fitur & Perubahan UI/UX
+
+- Menambahkan tombol `Refresh` beserta indikator loading (`Refreshing...` dengan animasi ikon putar) pada halaman `Process Log Detail` (`ProcessLogDetailView`) dan `Traceability Log Detail` (`TraceabilityLogDetailView`) untuk memuat ulang data detail terbaru beserta modal `ProcessHistoryModal` tanpa menghilangkan tampilan yang sedang dibuka.
+
+---
+
 ## [v0.4.4-alpha.1] - 23 November 2026
 
 ### Fitur Frontend
