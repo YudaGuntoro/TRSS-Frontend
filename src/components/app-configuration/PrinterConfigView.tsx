@@ -51,10 +51,18 @@ const PRINTER_GROUPS: PrinterGroupDefinition[] = [
     id: "clinching",
     title: "Printer Clinching & Label",
     subtitle:
-      "Konfigurasi printer Zebra untuk label Clinching serta ukuran QR code pada label.",
+      "Konfigurasi aktif/nonaktif cetak, printer Zebra jaringan, serta ukuran QR code untuk label Clinching.",
     badgeLabel: "Clinching",
     badgeColor: "primary",
     fields: [
+      {
+        key: "PRINTER_ENABLED_CLINCHING",
+        label: "Aktifkan Cetak Printer Clinching & Label",
+        description:
+          "Mengaktifkan atau menonaktifkan proses cetak pada Printer Clinching & Label.",
+        type: "boolean",
+        defaultValue: "true",
+      },
       {
         key: "PRINTER_IP_CLINCHING",
         label: "IP Address Printer Clinching",
@@ -88,10 +96,18 @@ const PRINTER_GROUPS: PrinterGroupDefinition[] = [
     id: "mfan",
     title: "Printer M-Fan Assy",
     subtitle:
-      "Konfigurasi printer Zebra dan mode test print untuk lini M-Fan Assy.",
+      "Konfigurasi aktif/nonaktif cetak, printer Zebra jaringan, dan mode test print untuk lini M-Fan Assy.",
     badgeLabel: "M-Fan Assy",
     badgeColor: "info",
     fields: [
+      {
+        key: "PRINTER_ENABLED_M_FAN_ASSY",
+        label: "Aktifkan Cetak Printer M-Fan Assy",
+        description:
+          "Mengaktifkan atau menonaktifkan proses cetak pada Printer M-Fan Assy.",
+        type: "boolean",
+        defaultValue: "true",
+      },
       {
         key: "PRINTER_IP_M_FAN_ASSY",
         label: "IP Address Printer M-Fan Assy",
@@ -112,7 +128,7 @@ const PRINTER_GROUPS: PrinterGroupDefinition[] = [
         key: "PRINTER_TEST_MODE_MFAN_ASSY",
         label: "Mode Test Print M-Fan Assy",
         description:
-          "Jika aktif (true), cetak M-Fan Assy diarahkan ke mode test print.",
+          "Jika aktif, cetak M-Fan Assy diarahkan ke mode test print.",
         type: "boolean",
         defaultValue: "false",
       },
@@ -121,10 +137,19 @@ const PRINTER_GROUPS: PrinterGroupDefinition[] = [
   {
     id: "stock_in",
     title: "Printer Stock In",
-    subtitle: "Konfigurasi printer Windows driver untuk label Stock In.",
+    subtitle:
+      "Konfigurasi aktif/nonaktif cetak dan nama printer Windows driver untuk label Stock In.",
     badgeLabel: "Stock In",
     badgeColor: "success",
     fields: [
+      {
+        key: "PRINTER_ENABLED_STOCK_IN",
+        label: "Aktifkan Cetak Printer Stock In",
+        description:
+          "Mengaktifkan atau menonaktifkan proses cetak pada Printer Stock In.",
+        type: "boolean",
+        defaultValue: "true",
+      },
       {
         key: "PRINTER_NAME_STOCK_IN",
         label: "Nama Printer Stock In (Windows)",
@@ -148,6 +173,7 @@ const EXCLUDED_PRINTER_KEYS = new Set([
   "PRINTER_NAME_CLINCHING",
   "PRINTER_NAME_M_FAN_ASSY",
   "PRINTER_NAME_MFAN_ASSY",
+  "PRINTER_ENABLED_MFAN_ASSY",
 ]);
 
 const ADDITIONAL_KEY_PREFIXES = ["PRINTER_", "QR_", "IS_TEST_PRINT_"];
@@ -201,7 +227,10 @@ const buildFieldMap = (
         key: field.key,
         existingId: existing?.id ?? null,
         value: resolvedValue,
-        description: existing?.description?.trim() || field.description,
+        description:
+          field.type === "boolean"
+            ? field.description
+            : existing?.description?.trim() || field.description,
         isDirty: false,
         label: field.label,
         type: field.type,
@@ -251,8 +280,9 @@ export default function PrinterConfigView() {
   const [extraKeys, setExtraKeys] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [savingKeys, setSavingKeys] = useState<Record<string, boolean>>({});
   const [isSavingAll, setIsSavingAll] = useState(false);
+  const hasAnySaving = Object.keys(savingKeys).length > 0;
 
   const fetchAllConfigs = useCallback(
     async (signal?: AbortSignal) => {
@@ -339,7 +369,7 @@ export default function PrinterConfigView() {
 
   const canSaveField = useCallback(
     (state: PrinterFieldState | undefined) => {
-      if (!state) return false;
+      if (!state || state.type === "boolean") return false;
       const allowed = state.existingId !== null ? canEdit : canCreate;
       return allowed && (state.isDirty || (state.existingId === null && state.value.trim() !== ""));
     },
@@ -385,6 +415,78 @@ export default function PrinterConfigView() {
     return res.data;
   };
 
+  const handleToggleBoolean = async (key: string) => {
+    const state = fieldStates[key];
+    if (!state || savingKeys[key] || isSavingAll) return;
+
+    const allowed = state.existingId !== null ? canEdit : canCreate;
+    if (!allowed) {
+      toast.error({
+        title: "Akses Ditolak",
+        message: "Anda tidak memiliki izin untuk mengubah konfigurasi ini.",
+      });
+      return;
+    }
+
+    const previousValue = state.value;
+    const nextBooleanOn = !parseBooleanString(previousValue);
+    const nextValue = nextBooleanOn ? "true" : "false";
+
+    setFieldStates((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        value: nextValue,
+        isDirty: false,
+      },
+    }));
+    setSavingKeys((prev) => ({ ...prev, [key]: true }));
+
+    try {
+      const saved = await persistField({
+        ...state,
+        value: nextValue,
+      });
+      setFieldStates((prev) => ({
+        ...prev,
+        [key]: {
+          ...prev[key],
+          existingId: saved.id,
+          value: parseBooleanString(saved.value) ? "true" : "false",
+          isDirty: false,
+        },
+      }));
+      toast.success({
+        title: "Tersimpan",
+        message: `${state.label} diubah menjadi ${
+          nextBooleanOn ? "Aktif" : "Nonaktif"
+        }.`,
+      });
+    } catch (err: unknown) {
+      setFieldStates((prev) => ({
+        ...prev,
+        [key]: {
+          ...prev[key],
+          value: previousValue,
+          isDirty: false,
+        },
+      }));
+      toast.error({
+        title: "Gagal Menyimpan",
+        message: getErrorMessage(
+          err,
+          `Gagal menyimpan pengaturan ${state.key}.`
+        ),
+      });
+    } finally {
+      setSavingKeys((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
   const handleSaveSingle = async (key: string) => {
     const state = fieldStates[key];
     if (!state) return;
@@ -398,7 +500,7 @@ export default function PrinterConfigView() {
       return;
     }
 
-    setSavingKey(key);
+    setSavingKeys((prev) => ({ ...prev, [key]: true }));
     try {
       const saved = await persistField(state);
       setFieldStates((prev) => ({
@@ -428,7 +530,11 @@ export default function PrinterConfigView() {
         ),
       });
     } finally {
-      setSavingKey(null);
+      setSavingKeys((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
     }
   };
 
@@ -506,7 +612,7 @@ export default function PrinterConfigView() {
           <button
             type="button"
             onClick={() => fetchAllConfigs()}
-            disabled={isLoading || isSavingAll || savingKey !== null}
+            disabled={isLoading || isSavingAll || hasAnySaving}
             className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <RefreshIcon className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
@@ -520,7 +626,7 @@ export default function PrinterConfigView() {
               disabled={
                 isLoading ||
                 isSavingAll ||
-                savingKey !== null ||
+                hasAnySaving ||
                 pendingSaveKeys.length === 0
               }
               className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
@@ -587,7 +693,7 @@ export default function PrinterConfigView() {
 
                     const allowed =
                       state.existingId !== null ? canEdit : canCreate;
-                    const isSavingThis = savingKey === key;
+                    const isSavingThis = Boolean(savingKeys[key]);
                     const canSaveThis = canSaveField(state);
                     const isSaved = state.existingId !== null && !state.isDirty;
                     const isBooleanOn = parseBooleanString(state.value);
@@ -633,13 +739,8 @@ export default function PrinterConfigView() {
                                 type="button"
                                 role="switch"
                                 aria-checked={isBooleanOn}
-                                disabled={!allowed}
-                                onClick={() =>
-                                  handleValueChange(
-                                    key,
-                                    isBooleanOn ? "false" : "true"
-                                  )
-                                }
+                                disabled={!allowed || isSavingThis || isSavingAll}
+                                onClick={() => void handleToggleBoolean(key)}
                                 className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
                                   isBooleanOn
                                     ? "bg-brand-500"
@@ -655,7 +756,7 @@ export default function PrinterConfigView() {
                                 />
                               </button>
                               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                {isBooleanOn ? "Aktif (true)" : "Nonaktif (false)"}
+                                {isBooleanOn ? "Aktif" : "Nonaktif"}
                               </span>
                             </label>
                           ) : state.type === "select" ? (
@@ -689,27 +790,47 @@ export default function PrinterConfigView() {
 
                         {/* Right: Save Button & Status */}
                         <div className="flex items-center justify-between gap-3 lg:col-span-2 lg:flex-col lg:items-end lg:justify-center">
-                          {allowed && (
-                            <button
-                              type="button"
-                              onClick={() => handleSaveSingle(key)}
-                              disabled={
-                                !canSaveThis || isSavingThis || isSavingAll
-                              }
-                              className="rounded-lg bg-brand-500 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 lg:w-full"
+                          {state.type === "boolean" ? (
+                            <span
+                              className={`text-[11px] font-medium ${
+                                isSavingThis
+                                  ? "text-brand-600 dark:text-brand-400"
+                                  : isSaved
+                                    ? "text-success-600 dark:text-success-400"
+                                    : "text-gray-400 dark:text-gray-500"
+                              }`}
                             >
-                              {isSavingThis ? "Menyimpan..." : "Simpan"}
-                            </button>
+                              {isSavingThis
+                                ? "Menyimpan..."
+                                : isSaved
+                                  ? "Tersimpan"
+                                  : "Otomatis"}
+                            </span>
+                          ) : (
+                            <>
+                              {allowed && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveSingle(key)}
+                                  disabled={
+                                    !canSaveThis || isSavingThis || isSavingAll
+                                  }
+                                  className="rounded-lg bg-brand-500 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 dark:disabled:bg-gray-800 dark:disabled:text-gray-500 lg:w-full"
+                                >
+                                  {isSavingThis ? "Menyimpan..." : "Simpan"}
+                                </button>
+                              )}
+                              <span
+                                className={`text-[11px] font-medium ${
+                                  isSaved
+                                    ? "text-success-600 dark:text-success-400"
+                                    : "text-warning-600 dark:text-warning-400"
+                                }`}
+                              >
+                                {isSaved ? "Tersimpan" : "Belum disimpan"}
+                              </span>
+                            </>
                           )}
-                          <span
-                            className={`text-[11px] font-medium ${
-                              isSaved
-                                ? "text-success-600 dark:text-success-400"
-                                : "text-warning-600 dark:text-warning-400"
-                            }`}
-                          >
-                            {isSaved ? "Tersimpan" : "Belum disimpan"}
-                          </span>
                         </div>
                       </div>
                     );
