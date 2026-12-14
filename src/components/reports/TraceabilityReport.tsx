@@ -5,6 +5,7 @@ import Link from "next/link";
 import DataTable, { type DataTableColumn } from "@/components/common/DataTable";
 import { useTraceabilityReport } from "@/hooks/useTraceabilityReport";
 import TraceabilityReportService, {
+  getTraceabilityBulkDetailExcelFilename,
   getTraceabilityDetailExcelFilename,
   getTraceabilityReportExcelFilename,
   isTraceabilityReportUnavailable,
@@ -19,6 +20,17 @@ import { ExcelFileIcon } from "./ExportFileIcons";
 const outlineButtonClassName = "inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5";
 const unavailableMessage = "Traceability report data is not available yet. Please try again later.";
 
+const triggerFileDownload = (file: Blob, filename: string) => {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  globalThis.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};
+
 export default function TraceabilityReport() {
   const report = useTraceabilityReport();
   const [startDate, setStartDate] = useState("");
@@ -27,8 +39,15 @@ export default function TraceabilityReport() {
   const [validationError, setValidationError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [bulkExporting, setBulkExporting] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<Map<number, string>>(() => new Map());
   const exportController = useRef<AbortController | null>(null);
-  useEffect(() => () => exportController.current?.abort(), []);
+  const bulkExportController = useRef<AbortController | null>(null);
+  const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => () => {
+    exportController.current?.abort();
+    bulkExportController.current?.abort();
+  }, []);
   const [exportingIds, setExportingIds] = useState<Set<number>>(() => new Set());
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const exportControllers = useRef<Map<number, AbortController>>(new Map());
@@ -46,6 +65,7 @@ export default function TraceabilityReport() {
       setValidationError("");
       setExportError("");
       setRowErrors({});
+      setSelectedRows(new Map());
       report.search(filters);
     } catch (error) {
       setValidationError(error instanceof Error ? error.message : "Please check the dates.");
@@ -59,6 +79,7 @@ export default function TraceabilityReport() {
     setValidationError("");
     setExportError("");
     setRowErrors({});
+    setSelectedRows(new Map());
     report.reset();
   };
 
@@ -71,14 +92,7 @@ export default function TraceabilityReport() {
     try {
       const file = await TraceabilityReportService.exportReport(report.query.filters, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = getTraceabilityReportExcelFilename();
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      globalThis.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      triggerFileDownload(file, getTraceabilityReportExcelFilename());
     } catch (error) {
       if (!controller.signal.aborted) setExportError(isTraceabilityReportUnavailable(error)
         ? "Report export is not available yet. Please try again later."
@@ -100,14 +114,7 @@ export default function TraceabilityReport() {
     try {
       const file = await TraceabilityReportService.exportDetailExcel(row.serialNumberClinching, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      const url = URL.createObjectURL(file);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = getTraceabilityDetailExcelFilename(row.serialNumberClinching);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      globalThis.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      triggerFileDownload(file, getTraceabilityDetailExcelFilename(row.serialNumberClinching));
     } catch (error) {
       if (!controller.signal.aborted) setRowErrors((current) => ({
         ...current,
@@ -123,7 +130,98 @@ export default function TraceabilityReport() {
     }
   };
 
+  const selectableRows = report.data.filter(
+    (row) => Boolean(row.serialNumberClinching && row.serialNumberClinching !== "-")
+  );
+  const allPageSelected =
+    selectableRows.length > 0 && selectableRows.every((row) => selectedRows.has(row.id));
+  const somePageSelected =
+    selectableRows.some((row) => selectedRows.has(row.id)) && !allPageSelected;
+  const selectedSerialNumbers = Array.from(new Set(selectedRows.values()));
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = somePageSelected;
+    }
+  }, [somePageSelected]);
+
+  const toggleSelectAllOnPage = () => {
+    setSelectedRows((current) => {
+      const next = new Map(current);
+      if (allPageSelected) {
+        selectableRows.forEach((row) => next.delete(row.id));
+      } else {
+        selectableRows.forEach((row) => next.set(row.id, row.serialNumberClinching));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectRow = (row: TraceabilityReportRow) => {
+    if (!row.serialNumberClinching || row.serialNumberClinching === "-") return;
+    setSelectedRows((current) => {
+      const next = new Map(current);
+      if (next.has(row.id)) {
+        next.delete(row.id);
+      } else {
+        next.set(row.id, row.serialNumberClinching);
+      }
+      return next;
+    });
+  };
+
+  const exportBulkDetailExcel = async () => {
+    if (bulkExportController.current || selectedSerialNumbers.length === 0) return;
+    const controller = new AbortController();
+    bulkExportController.current = controller;
+    setBulkExporting(true);
+    setExportError("");
+    try {
+      const file = await TraceabilityReportService.exportBulkDetailExcel(selectedSerialNumbers, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      triggerFileDownload(file, getTraceabilityBulkDetailExcelFilename());
+    } catch (error) {
+      if (!controller.signal.aborted) setExportError(
+        error instanceof Error ? error.message : "Failed to export bulk detail Excel."
+      );
+    } finally {
+      bulkExportController.current = null;
+      if (!controller.signal.aborted) setBulkExporting(false);
+    }
+  };
+
   const columns: DataTableColumn<TraceabilityReportRow>[] = [
+    {
+      key: "select",
+      align: "center",
+      width: "48px",
+      header: (
+        <input
+          ref={selectAllCheckboxRef}
+          type="checkbox"
+          aria-label="Select all rows on this page"
+          checked={allPageSelected}
+          disabled={selectableRows.length === 0 || report.isLoading || bulkExporting}
+          onChange={toggleSelectAllOnPage}
+          className="size-4 cursor-pointer rounded border-white/70 bg-white accent-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+        />
+      ),
+      render: (_, row) => {
+        const disabled = !row.serialNumberClinching || row.serialNumberClinching === "-" || bulkExporting;
+        return (
+          <input
+            type="checkbox"
+            aria-label={`Select row ${row.serialNumberClinching || row.id}`}
+            checked={selectedRows.has(row.id)}
+            disabled={disabled}
+            onChange={() => toggleSelectRow(row)}
+            className="size-4 cursor-pointer rounded border-gray-300 accent-brand-500 disabled:cursor-not-allowed disabled:opacity-40 dark:border-gray-600"
+          />
+        );
+      },
+    },
     { key: "createdAt", header: "Date", render: (_, row) => formatShortDateTime(row.createdAt) },
     { key: "serialNumberClinching", header: "Serial Clinching", render: (_, row) => row.serialNumberClinching && row.serialNumberClinching !== "-"
       ? <Link href={`/traceability-log/${encodeURIComponent(row.serialNumberClinching)}`} className="font-mono font-medium text-brand-600 hover:underline dark:text-brand-400">{row.serialNumberClinching}</Link>
@@ -189,10 +287,35 @@ export default function TraceabilityReport() {
       )}
       <div aria-busy={report.isLoading}>
         <DataTable columns={columns} data={report.data} rowKey="id" title="Finished Goods"
+          actions={
+            selectedSerialNumbers.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={bulkExporting}
+                  onClick={exportBulkDetailExcel}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#217346] px-4 text-sm font-semibold text-white shadow-theme-xs transition-colors hover:bg-[#185C37] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ExcelFileIcon />
+                  {bulkExporting
+                    ? "Exporting Detail..."
+                    : `Export Excel Detail (${selectedSerialNumbers.length})`}
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkExporting}
+                  onClick={() => setSelectedRows(new Map())}
+                  className={outlineButtonClassName}
+                >
+                  Clear
+                </button>
+              </div>
+            ) : undefined
+          }
           isLoading={report.isLoading} error={report.error}
           emptyMessage={report.unavailable ? unavailableMessage : "No finished goods match the applied dates."}
           pagination={report.pagination} onPageChange={report.setPage} onLimitChange={report.setLimit}
-          minWidth="1150px" />
+          minWidth="1200px" />
       </div>
     </div>
   );

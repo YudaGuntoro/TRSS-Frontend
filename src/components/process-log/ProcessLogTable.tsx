@@ -257,6 +257,7 @@ export default function ProcessLogTable() {
                   <th className="px-4 py-3">Type</th>
                   <th className="px-4 py-3 text-center whitespace-nowrap">Progress</th>
                   <th className="px-4 py-3 text-center">Status</th>
+                  <th className="px-4 py-3">Note</th>
                   <th className="px-4 py-3">Timestamp</th>
                   <th className="w-28 px-4 py-3 text-center">Detail</th>
                 </tr>
@@ -283,6 +284,11 @@ export default function ProcessLogTable() {
                     </td>
                     <td className="px-4 py-3 text-center">
                       <StatusPill passed={log.status} />
+                    </td>
+                    <td className="max-w-[260px] px-4 py-3 text-gray-600 dark:text-gray-300">
+                      <span className="line-clamp-2" title={log.note || undefined}>
+                        {log.note || "-"}
+                      </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">
                       {formatDate(log.createdAt)}
@@ -388,6 +394,11 @@ function ProcessLogMobileCard({
           <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
             {formatDate(log.createdAt)}
           </p>
+          {log.note && (
+            <p className="mt-1 text-xs font-medium text-error-600 dark:text-error-400">
+              Note: {log.note}
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 flex-col items-end gap-1.5">

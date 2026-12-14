@@ -86,7 +86,7 @@ export const normalizeProcessLogDetail = (value: unknown): ProcessLogDetail => {
 
 type BackendProcessLogListItem = {
   [key in MaybeCased<
-    "id" | "type" | "serialNumberCode" | "status" | "isFinished" | "createdAt" | "updatedAt" | "clinching" | "mfan"
+    "id" | "type" | "serialNumberCode" | "status" | "note" | "isFinished" | "createdAt" | "updatedAt" | "clinching" | "mfan"
   >]?: unknown;
 } & {
   MFan?: unknown;
@@ -100,6 +100,7 @@ export type ProcessLogListItem = {
   type: ProcessLogType;
   serialNumberCode: string;
   status: boolean;
+  note?: string | null;
   isFinished: boolean;
   createdAt: string;
   updatedAt?: string;
@@ -158,6 +159,7 @@ const normalizeProcessLog = (
       pick(log, "serialNumberCode", "SerialNumberCode") ?? "-"
     ),
     status: Boolean(pick(log, "status", "Status")),
+    note: optionalText(pick<string>(log, "note", "Note")) ?? null,
     isFinished: Boolean(pick(log, "isFinished", "IsFinished")),
     createdAt: String(pick(log, "createdAt", "CreatedAt") ?? ""),
     updatedAt: pick<string>(log, "updatedAt", "UpdatedAt"),

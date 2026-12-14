@@ -54,6 +54,21 @@ export const getTraceabilityDetailExcelFilename = (serialNumber: string) => {
   return `traceability_${serial}_${date}.xlsx`;
 };
 
+export const getTraceabilityBulkDetailExcelFilename = () => {
+  const now = new Date();
+  const date = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+  return `traceability_detail_bulk_${date}.xlsx`;
+};
+
+const EXCEL_MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+const validateExcelBlob = (blob: Blob, errorMessage: string) => {
+  if (!blob.size || blob.type.split(";")[0].toLowerCase() !== EXCEL_MIME_TYPE) {
+    throw new Error(errorMessage);
+  }
+  return blob;
+};
+
 const TraceabilityReportService = {
   getReport: async (query: TraceabilityReportQuery, options?: ApiRequestOptions): Promise<ApiListResponse<TraceabilityReportRow>> => {
     if (!Number.isInteger(query.page) || query.page < 1 || !Number.isInteger(query.limit) || query.limit < 1) {
@@ -79,13 +94,13 @@ const TraceabilityReportService = {
     const response = await api.get<Blob>(`${REPORT_PATH}/export`, {
       ...options,
       params: { ...normalizeTraceabilityReportFilters(filters), format: "excel" },
-      headers: { Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      headers: { Accept: EXCEL_MIME_TYPE },
       responseType: "blob",
     });
-    if (!response.data.size || response.data.type.split(";")[0].toLowerCase() !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
-      throw new Error("The report Excel file could not be downloaded. Please try again later.");
-    }
-    return response.data;
+    return validateExcelBlob(
+      response.data,
+      "The report Excel file could not be downloaded. Please try again later."
+    );
   },
 
   exportDetailExcel: async (clinchingSerialNumber: string, options?: ApiRequestOptions) => {
@@ -94,13 +109,35 @@ const TraceabilityReportService = {
     const response = await api.get<Blob>(`/api/reports/traceability-log/${encodeURIComponent(serial)}/export`, {
       ...options,
       params: { format: "excel" },
-      headers: { Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+      headers: { Accept: EXCEL_MIME_TYPE },
       responseType: "blob",
     });
-    if (!response.data.size || response.data.type.split(";")[0].toLowerCase() !== "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") {
-      throw new Error("The detail Excel file could not be downloaded. Please try again later.");
-    }
-    return response.data;
+    return validateExcelBlob(
+      response.data,
+      "The detail Excel file could not be downloaded. Please try again later."
+    );
+  },
+
+  exportBulkDetailExcel: async (clinchingSerialNumbers: string[], options?: ApiRequestOptions) => {
+    const validSerials = Array.from(
+      new Set(clinchingSerialNumbers.map((s) => s.trim()).filter((s) => s && s !== "-"))
+    );
+    if (validSerials.length === 0) throw new Error("At least one Clinching serial number is required.");
+    const response = await api.post<Blob>(
+      "/api/reports/traceability-log/export-bulk",
+      { serialNumbers: validSerials },
+      {
+        ...options,
+        params: { format: "excel" },
+        headers: { Accept: EXCEL_MIME_TYPE },
+        responseType: "blob",
+        timeout: 120000,
+      }
+    );
+    return validateExcelBlob(
+      response.data,
+      "The bulk detail Excel file could not be downloaded. Please try again later."
+    );
   },
 };
 

@@ -1,4 +1,5 @@
 import GridShape from "@/components/common/GridShape";
+import GuestRouteGuard from "@/components/auth/GuestRouteGuard";
 import ThemeTogglerTwo from "@/components/common/ThemeTogglerTwo";
 
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -14,7 +15,8 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative z-1 min-h-screen bg-gray-50 dark:bg-gray-950">
+    <GuestRouteGuard>
+      <div className="relative z-1 min-h-screen bg-gray-50 dark:bg-gray-950">
       <ThemeProvider>
         <div className="relative flex min-h-screen w-full flex-col overflow-hidden bg-[linear-gradient(135deg,#ffffff_0%,#f8fbff_45%,#eef4ff_100%)] dark:bg-[linear-gradient(135deg,#0c111d_0%,#101828_55%,#111f45_100%)] lg:flex-row">
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(70,95,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(70,95,255,0.05)_1px,transparent_1px)] bg-[size:56px_56px] dark:opacity-30" />
@@ -72,5 +74,6 @@ export default function AuthLayout({
         </div>
       </ThemeProvider>
     </div>
+    </GuestRouteGuard>
   );
 }

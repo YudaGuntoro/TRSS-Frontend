@@ -93,7 +93,7 @@ export default function StockInReworkHistoryTable({ includePending = false }: { 
     setPage,
     setQuery,
   } = useStockInReworks({
-    disposition: "",
+    disposition: includePending ? "ALL" : "",
     includeAllDispositions: !includePending,
     limit: 10,
     page: 1,

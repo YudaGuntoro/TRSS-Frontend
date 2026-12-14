@@ -31,6 +31,7 @@ export type StockInReworkIssueRequest = {
   issueNumber: string;
   note?: string;
   status: boolean;
+  disposition?: StockInReworkFinalDisposition;
 };
 
 export type CreateStockInReworkRequest = {

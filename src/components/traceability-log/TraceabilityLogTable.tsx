@@ -247,6 +247,7 @@ export default function TraceabilityLogTable() {
               <th className="px-4 py-3">Issue M-Fan</th>
               <th className="px-4 py-3 text-center whitespace-nowrap">Progress</th>
               <th className="w-24 px-4 py-3 text-center">Status</th>
+              <th className="px-4 py-3">Note</th>
               <th className="px-4 py-3 whitespace-nowrap">Timestamp</th>
               <th className="w-24 px-4 py-3 text-center">Action</th>
             </tr>
@@ -316,6 +317,12 @@ export default function TraceabilityLogTable() {
 
                 <td className="px-4 py-3 text-center">
                   <StatusBadge status={log.status} />
+                </td>
+
+                <td className="max-w-[260px] px-4 py-3 text-gray-600 dark:text-gray-300">
+                  <span className="line-clamp-2" title={log.note || undefined}>
+                    {log.note || "-"}
+                  </span>
                 </td>
 
                 <td className="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">
@@ -444,6 +451,11 @@ function TraceabilityLogMobileCard({
           <p className="mt-0.5 truncate font-mono text-xs text-gray-600 dark:text-gray-300">
             {log.serialNumberMFan || "M-Fan: -"}
           </p>
+          {log.note && (
+            <p className="mt-1 text-xs font-medium text-error-600 dark:text-error-400">
+              Note: {log.note}
+            </p>
+          )}
         </div>
 
         <div className="flex shrink-0 flex-col items-end gap-1.5">

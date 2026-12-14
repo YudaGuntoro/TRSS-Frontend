@@ -108,6 +108,7 @@ export type TraceabilityLogItem = {
   serialNumberMFan?: string | null;
   serialNumberCode?: string;
   status: boolean;
+  note?: string | null;
   isFinish: boolean;
   issueNumbersClinching: string[];
   issueNumbersMfan: string[];
@@ -191,6 +192,7 @@ export const normalizeTraceabilityDetail = (value: unknown): TraceabilityLogItem
     serialNumberMFan: historyText(log.serialNumberMFan) ?? null,
     serialNumberCode: historyText(log.serialNumberClinching),
     status: log.status === true,
+    note: historyText(log.note) ?? historyText(log.Note) ?? null,
     isFinish: log.isFinish === true,
     issueNumbersClinching: Array.isArray(log.issueNumbersClinching) ? log.issueNumbersClinching.filter((value): value is string => typeof value === "string") : [],
     issueNumbersMfan: Array.isArray(log.issueNumbersMfan) ? log.issueNumbersMfan.filter((value): value is string => typeof value === "string") : [],
@@ -206,6 +208,24 @@ export type TraceabilityLogIssueItem = {
   issueNumber: string;
   partNumber?: string | null;
   partName?: string | null;
+  serialNumber?: string | null;
+  unitLabel?: string | null;
+};
+
+export type ReworkUnitIssues = {
+  serialNumber: string;
+  unitLabel: string;
+  alreadyReworked?: boolean;
+  issues: TraceabilityLogIssueItem[];
+};
+
+export type ReworkNgDetail = {
+  unitLabel?: string | null;
+  processCode?: string | null;
+  processName?: string | null;
+  parameterCode?: string | null;
+  parameterName: string;
+  value?: string | null;
 };
 
 export type TraceabilityLogIssues = {
@@ -214,6 +234,8 @@ export type TraceabilityLogIssues = {
   isFinished?: boolean | null;
   source?: string | null;
   issues: TraceabilityLogIssueItem[];
+  units?: ReworkUnitIssues[];
+  ngDetails?: ReworkNgDetail[];
 };
 
 export type ProcessLogQuery = {
@@ -313,6 +335,7 @@ export type BackendTraceabilityLogV2 = {
   serialNumberClinching?: string | null;
   serialNumberMFan?: string | null;
   status?: boolean;
+  note?: string | null;
   isFinish?: boolean;
   issueNumbersClinching?: string[];
   issueNumbersMfan?: string[];

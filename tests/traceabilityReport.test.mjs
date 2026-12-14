@@ -103,3 +103,25 @@ test("unavailable endpoint is distinct from authentication and server failures",
   for (const status of [404, 405, 501]) assert.equal(isTraceabilityReportUnavailable(new ApiError("Pending", status)), true);
   for (const status of [401, 403, 500]) assert.equal(isTraceabilityReportUnavailable(new ApiError("Failure", status)), false);
 });
+
+test("bulk detail Excel posts distinct valid serials to export-bulk endpoint", async () => {
+  const calls = [];
+  const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const { default: service, getTraceabilityBulkDetailExcelFilename } = loadService({
+    get: async () => { throw new Error("Unexpected GET"); },
+    post: async (path, body, options) => {
+      calls.push({ path, body, options });
+      return { data: new Blob(["PK"], { type: xlsxType }) };
+    },
+  });
+  const signal = new AbortController().signal;
+  const file = await service.exportBulkDetailExcel([" SN001 ", "SN001", "-", "SN002"], { signal });
+  assert.equal(await file.text(), "PK");
+  assert.equal(calls[0].path, "/api/reports/traceability-log/export-bulk");
+  assert.deepEqual(plain(calls[0].body), { serialNumbers: ["SN001", "SN002"] });
+  assert.deepEqual(plain(calls[0].options.params), { format: "excel" });
+  assert.equal(calls[0].options.responseType, "blob");
+  assert.equal(calls[0].options.signal, signal);
+  assert.match(getTraceabilityBulkDetailExcelFilename(), /^traceability_detail_bulk_\d{8}\.xlsx$/);
+  await assert.rejects(service.exportBulkDetailExcel([" ", "-"]), /At least one/);
+});

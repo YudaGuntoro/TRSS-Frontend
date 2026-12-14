@@ -8,6 +8,25 @@ Dokumen ini mencatat ringkasan fitur, perubahan UI/UX, perbaikan bug, dan pening
 
 ---
 
+## [v0.4.6-alpha.1] - 14 Desember 2026
+
+### Fitur Frontend
+
+- Menambahkan kolom checkbox (termasuk select-all pada header halaman aktif) serta tombol `Export Excel Detail (N)` dan `Clear` pada halaman Traceability Report (`TraceabilityReport`) untuk mengekspor banyak detail unit sekaligus dalam satu file Excel (`POST /api/reports/traceability-log/export-bulk`).
+- Menambahkan `GuestRouteGuard` pada layout halaman auth (`/login`, `/signin`, `/signup`) agar user yang sudah login otomatis diarahkan kembali ke dashboard (`/`).
+- Menambahkan kolom `Note` setelah kolom `Status` pada tabel Process Log (`ProcessLogTable`) dan Traceability Log (`TraceabilityLogTable`).
+
+### Perubahan UI/UX
+
+- Mendesain ulang tampilan Scan Rework (`ReworkCreateForm`) menjadi 1 kolom vertikal yang ringkas, ringkasan `NG Terdeteksi` multi-kolom, kolom `Status` & tombol pilihan `Disposition` (`STOCK IN` / `SCRAP`), checkbox unit tanpa badge `UNIT`/`MF`, serta alert informasi penambahan akhiran `-R` untuk `STOCK IN`.
+- Mengubah filter default halaman Rework History (`StockInReworkHistoryTable`) menjadi `All Dispositions` (`ALL`).
+
+### Pengujian
+
+- Menambahkan pengujian service `exportBulkDetailExcel` pada `tests/traceabilityReport.test.mjs`.
+
+---
+
 ## [v0.4.5-alpha.1] - 3 Desember 2026
 
 ### Fitur & Perubahan UI/UX
