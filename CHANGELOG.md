@@ -8,6 +8,14 @@ Dokumen ini mencatat ringkasan fitur, perubahan UI/UX, perbaikan bug, dan pening
 
 ---
 
+## [v0.4.7-alpha.1] - 14 Desember 2026
+
+### Perubahan UI/UX
+
+- Mengekstrak komponen grid parameter responsif shared (`ExpandableParameterGrid`) dan menambahkan batas tampilan awal maksimal 2 baris beserta tombol **`Show more` / `Show less`** pada detail parameter di halaman Traceability Log Detail (`TraceabilityLogDetailView`) dan Process Log Detail (`ProcessLogDetailView`).
+
+---
+
 ## [v0.4.6-alpha.1] - 14 Desember 2026
 
 ### Fitur Frontend

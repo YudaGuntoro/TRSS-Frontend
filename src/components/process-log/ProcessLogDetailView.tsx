@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatShortDateTime as formatDate } from "@/utils/formatDateTime";
+import ExpandableParameterGrid from "@/components/common/ExpandableParameterGrid";
 import ProcessHistoryModal from "@/components/traceability-log/ProcessHistoryModal";
 import { RefreshActionIcon } from "@/components/ui/icons/ActionIcons";
 import { Modal } from "@/components/ui/modal";
@@ -286,7 +287,7 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
                 )}
               </div>
             </div>
-        <ProcessParameterGrid>
+        <ExpandableParameterGrid>
           {parameters.map((param, index) => {
             const isArray = Array.isArray(param.value);
             const arrayInfo = isArray
@@ -380,7 +381,7 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
               </div>
             );
           })}
-        </ProcessParameterGrid>
+        </ExpandableParameterGrid>
 
           {parameters.length === 0 && (
             <div className="col-span-full rounded-lg border border-dashed border-gray-200 py-12 text-center text-sm text-gray-500 dark:border-white/[0.12] dark:text-gray-400">
@@ -417,50 +418,6 @@ export default function ProcessLogDetailView({ serialNumber }: { serialNumber: s
     {arrayPointModal && (
       <ArrayPointsModal data={arrayPointModal} onClose={() => setArrayPointModal(null)} />
     )}
-    </>
-  );
-}
-
-function ProcessParameterGrid({ children }: { children: ReactNode[] }) {
-  const gridRef = useRef<HTMLDivElement>(null);
-  const [columns, setColumns] = useState(1);
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return;
-
-    const observer = new ResizeObserver(([entry]) => {
-      const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-      setColumns(Math.max(1, Math.floor((entry.contentRect.width + gap) / (180 + gap))));
-    });
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, []);
-
-  const limit = columns * 2;
-  const visibleCount = expanded ? children.length : Math.min(limit, children.length);
-
-  return (
-    <>
-      <div ref={gridRef} className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
-        {children.slice(0, visibleCount)}
-      </div>
-      {children.length > limit && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-3 dark:border-gray-800">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Showing {visibleCount} of {children.length} parameters
-          </p>
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((current) => !current)}
-            className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-brand-600 hover:bg-brand-50 dark:border-gray-700 dark:bg-gray-900 dark:text-brand-400 dark:hover:bg-gray-800"
-          >
-            {expanded ? "Show less" : "Show more"}
-          </button>
-        </div>
-      )}
     </>
   );
 }

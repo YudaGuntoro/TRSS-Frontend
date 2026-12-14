@@ -2,6 +2,7 @@
 
 import { formatShortDateTime as formatDate } from "@/utils/formatDateTime";
 import PageLoader from "@/components/common/PageLoader";
+import ExpandableParameterGrid from "@/components/common/ExpandableParameterGrid";
 import { RefreshActionIcon } from "@/components/ui/icons/ActionIcons";
 import { Modal } from "@/components/ui/modal";
 import ProcessHistoryModal from "@/components/traceability-log/ProcessHistoryModal";
@@ -668,97 +669,101 @@ function ProcessSectionRow({
           historyCount={groupScanSessions(history.filter((source) => source.processCode === section.processCode)).length}
           onOpenHistory={() => onOpenHistory(section)}
         />}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5">
-          {parameters.map((param, i) => {
-            const isArray = Array.isArray(param.value);
-            const numericOkNg = isEndPlateWidthParameter(
-              param.parameter,
-              param.parameterDesc
-            );
-            const arrayInfo = isArray
-              ? getArrayDisplayValue(param.value as unknown[], numericOkNg)
-              : null;
-            const isOkNg = isArray
-              ? Boolean(arrayInfo?.isOkNg)
-              : isOkNgValue(param.value, numericOkNg);
+        {parameters.length > 0 ? (
+          <ExpandableParameterGrid
+            minColWidth={170}
+            gridClassName="grid grid-cols-[repeat(auto-fit,minmax(min(100%,170px),1fr))] gap-2.5"
+          >
+            {parameters.map((param, i) => {
+              const isArray = Array.isArray(param.value);
+              const numericOkNg = isEndPlateWidthParameter(
+                param.parameter,
+                param.parameterDesc
+              );
+              const arrayInfo = isArray
+                ? getArrayDisplayValue(param.value as unknown[], numericOkNg)
+                : null;
+              const isOkNg = isArray
+                ? Boolean(arrayInfo?.isOkNg)
+                : isOkNgValue(param.value, numericOkNg);
 
-            const isFailed = !isEmptyProcessValue(param.value) && (typeof param.status === "boolean" ? !param.status : isOkNg
-              ? isArray
-                ? Boolean(arrayInfo?.isFailed)
-                : isPointFailed(param.value, numericOkNg)
-              : false);
+              const isFailed = !isEmptyProcessValue(param.value) && (typeof param.status === "boolean" ? !param.status : isOkNg
+                ? isArray
+                  ? Boolean(arrayInfo?.isFailed)
+                  : isPointFailed(param.value, numericOkNg)
+                : false);
 
-            return (
-              <div
-                key={`${param.parameter}-${i}`}
-                className={`min-w-0 overflow-hidden rounded-lg p-2.5 text-center transition-all ${
-                  isFailed
-                    ? "border-2 border-red-500 bg-red-50/70 shadow-sm shadow-red-500/10 dark:border-red-500/80 dark:bg-red-950/30"
-                    : "border border-gray-200 bg-white hover:border-brand-300 dark:border-gray-800 dark:bg-gray-900"
-                }`}
-              >
-                <div className="flex min-h-9 items-start justify-center">
-                  <span
-                    className={`block max-h-9 max-w-full overflow-hidden break-words text-[10px] font-medium leading-[18px] ${
-                      isFailed
-                        ? "text-red-800 dark:text-red-300"
-                        : "text-gray-600 dark:text-gray-400"
-                    }`}
-                    title={param.parameterDesc || param.parameter}
-                  >
-                    {param.parameterDesc || param.parameter}
-                  </span>
-                </div>
-
-                <div className="mt-2 flex min-w-0 items-center justify-center">
-                  {isArray && arrayInfo ? (
-                    <button
-                      onClick={() => onOpenArrayPoints(param)}
-                      className={`inline-flex h-7 min-w-0 max-w-full items-center justify-center gap-1.5 rounded-md border px-2.5 font-mono text-xs font-bold transition-all hover:scale-[1.02] ${
-                        isOkNg
-                          ? isFailed
-                            ? "border-2 border-red-500 bg-red-100 text-red-700 hover:bg-red-200 dark:border-red-500/80 dark:bg-red-900/40 dark:text-red-300"
-                            : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
-                          : "border-gray-200 bg-gray-50 text-gray-800 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-200 dark:hover:bg-gray-800"
-                      }`}
-                      title={`Click to view ${(param.value as unknown[]).length} points detail`}
-                      type="button"
-                    >
-                      <span className="truncate">
-                        {arrayInfo.text}
-                      </span>
-                      <svg
-                        className="size-3.5 shrink-0 opacity-70 fill-none stroke-current stroke-2"
-                        viewBox="0 0 24 24"
-                      >
-                        <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6Z" />
-                        <circle cx="12" cy="12" r="2.5" />
-                      </svg>
-                    </button>
-                  ) : (
+              return (
+                <div
+                  key={`${param.parameter}-${i}`}
+                  className={`min-w-0 overflow-hidden rounded-lg p-2.5 text-center transition-all ${
+                    isFailed
+                      ? "border-2 border-red-500 bg-red-50/70 shadow-sm shadow-red-500/10 dark:border-red-500/80 dark:bg-red-950/30"
+                      : "border border-gray-200 bg-white hover:border-brand-300 dark:border-gray-800 dark:bg-gray-900"
+                  }`}
+                >
+                  <div className="flex min-h-9 items-start justify-center">
                     <span
-                      className={`font-mono text-xs font-bold truncate ${
-                        isOkNg
-                          ? isFailed
-                            ? "text-red-600 dark:text-red-400"
-                            : "text-emerald-600 dark:text-emerald-400"
-                          : "text-gray-900 dark:text-white"
+                      className={`block max-h-9 max-w-full overflow-hidden break-words text-[10px] font-medium leading-[18px] ${
+                        isFailed
+                          ? "text-red-800 dark:text-red-300"
+                          : "text-gray-600 dark:text-gray-400"
                       }`}
-                      title={formatSingleValue(param.value)}
+                      title={param.parameterDesc || param.parameter}
                     >
-                      {formatOkNgValue(param.value, numericOkNg)}
+                      {param.parameterDesc || param.parameter}
                     </span>
-                  )}
+                  </div>
+
+                  <div className="mt-2 flex min-w-0 items-center justify-center">
+                    {isArray && arrayInfo ? (
+                      <button
+                        onClick={() => onOpenArrayPoints(param)}
+                        className={`inline-flex h-7 min-w-0 max-w-full items-center justify-center gap-1.5 rounded-md border px-2.5 font-mono text-xs font-bold transition-all hover:scale-[1.02] ${
+                          isOkNg
+                            ? isFailed
+                              ? "border-2 border-red-500 bg-red-100 text-red-700 hover:bg-red-200 dark:border-red-500/80 dark:bg-red-900/40 dark:text-red-300"
+                              : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                            : "border-gray-200 bg-gray-50 text-gray-800 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800/80 dark:text-gray-200 dark:hover:bg-gray-800"
+                        }`}
+                        title={`Click to view ${(param.value as unknown[]).length} points detail`}
+                        type="button"
+                      >
+                        <span className="truncate">
+                          {arrayInfo.text}
+                        </span>
+                        <svg
+                          className="size-3.5 shrink-0 opacity-70 fill-none stroke-current stroke-2"
+                          viewBox="0 0 24 24"
+                        >
+                          <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6Z" />
+                          <circle cx="12" cy="12" r="2.5" />
+                        </svg>
+                      </button>
+                    ) : (
+                      <span
+                        className={`font-mono text-xs font-bold truncate ${
+                          isOkNg
+                            ? isFailed
+                              ? "text-red-600 dark:text-red-400"
+                              : "text-emerald-600 dark:text-emerald-400"
+                            : "text-gray-900 dark:text-white"
+                        }`}
+                        title={formatSingleValue(param.value)}
+                      >
+                        {formatOkNgValue(param.value, numericOkNg)}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-          {parameters.length === 0 && (
-            <div className="col-span-full py-4 text-center text-xs text-gray-400">
-              No parameters recorded for this process.
-            </div>
-          )}
-        </div>
+              );
+            })}
+          </ExpandableParameterGrid>
+        ) : (
+          <div className="py-4 text-center text-xs text-gray-400">
+            No parameters recorded for this process.
+          </div>
+        )}
         </div>
         ))}
       </div>
